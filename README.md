@@ -1,5 +1,7 @@
 # trivy-repo-scanner
 
+## What it does
+
 Scan a list of local repositories with pinned Trivy 0.76.1 and retain only severity counts. Verify the release checksum and signature before extracting the executable, then record executable and wrapper hashes in each completed report.
 
 Repeated scans can expose dependency problems and committed credentials. Discarding native streams and scanner-provided text prevents matched values from becoming a second collection of secrets.
@@ -38,13 +40,22 @@ secret_high=1
 
 The verifier checks SHA-256 against the manifest and asks Cosign to verify the archive bundle with an exact release workflow identity and GitHub Actions issuer. It extracts only the named executable and writes a receipt. Before each run, the binary hash and reported version must match that receipt.
 
-The scan refreshes the vulnerability database once, then uses offline scans with explicit configuration and an empty ignore file. Built-in secret rules stay enabled, and the built-in Markdown exemption is disabled. Environment variables with the Trivy prefix are removed. Trivy can contact database registries during preparation; telemetry is disabled and this wrapper has no upload step. A lock prevents overlap. Each run replaces stale success with an incomplete status before verification begins.
+The scan refreshes the vulnerability database once, then uses offline scans with explicit configuration and an empty ignore file. Built-in secret rules stay enabled, and the built-in Markdown exemption is disabled. Environment variables with the Trivy prefix are removed. Trivy can contact database registries during preparation; telemetry is disabled and this wrapper has no upload step. A lock prevents overlap in the same output folder. Each run replaces stale success with an incomplete status before verification begins.
 
 The report stores repository sequence numbers, counts, release provenance and the SHA-256 of `scanner.py`. Native logs, source paths, matches, snippets and titles are discarded. Exit 0 means complete with no HIGH or CRITICAL findings. Exit 20 means complete with such findings, 29 means a rate limit, and 10 means incomplete. A scanner error stops later repositories.
 
-## Limits
+## Current limitations
 
-Cosign and the local receipt are trust inputs; someone able to replace the receipt and executable can bypass the local hash check. A wrapper hash records provenance but is not a signature. Database availability and age affect results. No real release verification or live Trivy scan is claimed by the mocked tests. Java database preparation is not covered. Signature infrastructure and remote registries may be unavailable. A stale lock requires operator review.
+- Each run needs the signature service and the vulnerability database to be reachable, and old data limits the results. The tests use stand-ins for both.
+- The separate Java vulnerability database is not downloaded ahead of time.
+- Cosign and the local receipt are trusted as they are. Someone who can replace both the receipt and the Trivy binary gets past the hash check, so lock that folder down. The wrapper hash is a record of what ran and not a signature.
+- It scans the files on disk. A credential that was committed and later deleted is not found.
+- A scan that gets killed leaves its lock file behind. The next run stops with a general error until someone deletes it.
+
+## What's next
+
+- Name the lock file in the error when an old one stops a scan.
+- Download the Java database before scanning.
 
 ## Interface references
 
